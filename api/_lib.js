@@ -40,6 +40,38 @@ async function paguezy(metodo, rota, body) {
   return j.data || j.payment || j;
 }
 
+// A resposta da PagueZy pode vir aninhada (data.payment, data.transaction...). Estas funções
+// procuram os campos em qualquer nível, para não depender do formato exato.
+function procurar(obj, teste, prof = 0) {
+  if (!obj || typeof obj !== "object" || prof > 5) return undefined;
+  for (const [k, v] of Object.entries(obj)) if (teste(k, v)) return v;
+  for (const v of Object.values(obj)) { const r = procurar(v, teste, prof + 1); if (r !== undefined) return r; }
+  return undefined;
+}
+// objeto mais raso que tem "status" (o pagamento em si)
+function objetoPagamento(d) {
+  if (d && typeof d === "object" && "status" in d) return d;
+  const fila = [d];
+  while (fila.length) {
+    const o = fila.shift();
+    if (!o || typeof o !== "object") continue;
+    for (const v of Object.values(o)) {
+      if (v && typeof v === "object" && !Array.isArray(v) && "status" in v) return v;
+      if (v && typeof v === "object") fila.push(v);
+    }
+  }
+  return d || {};
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function lerCobranca(d) {
+  const p = objetoPagamento(d);
+  const pid = [p.id, p.transaction_id, p.trx_uuid, p.uuid].find((x) => typeof x === "string" && x)
+    || procurar(d, (k, v) => typeof v === "string" && UUID.test(v) && /(^|_)(id|uuid)$/i.test(k));
+  const copiaECola = procurar(d, (k, v) => typeof v === "string" && v.startsWith("000201"));
+  const url = procurar(d, (k, v) => typeof v === "string" && /payment_url|checkout_url/i.test(k));
+  return { pid, copiaECola, url };
+}
+
 // O ID da cobrança é da PagueZy; o nosso (tx_..., com produto/valor) vai como external_reference.
 // O navegador recebe os dois juntos: "<nosso id>.<id PagueZy>".
 const juntarId = (tx, pid) => `${tx}.${pid}`;
@@ -55,7 +87,7 @@ async function consultarPagamento(idComposto) {
   const partes = separarId(idComposto);
   const pedido = partes && pedidoDoId(partes.tx);
   if (!pedido) return null;
-  const d = await paguezy("GET", `/payments/${encodeURIComponent(partes.pid)}`);
+  const d = objetoPagamento(await paguezy("GET", `/payments/${encodeURIComponent(partes.pid)}`));
   const ref = d.external_reference ?? d.externalReference;
   if (ref != null && ref !== partes.tx) return { pedido, status: "invalido" };
   const st = String(d.status || "").toLowerCase();
@@ -195,4 +227,4 @@ function linkDownload(arquivo, txId) {
 
 const mesmoValor = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
 
-module.exports = { produtos, precoAdicional, paguezy, juntarId, consultarPagamento, novoId, pedidoDoId, assinar, lerToken, senhaAdminOk, aplicarCupom, normCodigo, github, arquivoDoProduto, linkDownload, mesmoValor };
+module.exports = { produtos, precoAdicional, paguezy, lerCobranca, objetoPagamento, juntarId, consultarPagamento, novoId, pedidoDoId, assinar, lerToken, senhaAdminOk, aplicarCupom, normCodigo, github, arquivoDoProduto, linkDownload, mesmoValor };

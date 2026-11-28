@@ -1,6 +1,6 @@
 // POST /api/pagamento     → cria a cobrança Pix na PagueZy
 // GET  /api/pagamento?id= → consulta o status (e libera o download quando pago)
-const { produtos, precoAdicional, paguezy, juntarId, consultarPagamento, novoId, lerToken, aplicarCupom, linkDownload } = require("./_lib");
+const { produtos, precoAdicional, paguezy, lerCobranca, juntarId, consultarPagamento, novoId, lerToken, aplicarCupom, linkDownload } = require("./_lib");
 
 const PLATAFORMAS = ["Steam", "Epic Games", "Rockstar Launcher", "Xbox App (PC)", "Xbox Series / One", "PS4", "PS5"];
 
@@ -74,15 +74,17 @@ async function criar(req, res) {
     external_reference: id,
     customer: { name: nome, email, document: cpf, phone: telefone },
   });
-  const pid = d.id || d.transaction_id || d.trx_uuid;
-  const copiaECola = d.pix_copy_paste || (d.pix && (d.pix.copy_paste || d.pix.qrcode)) || d.pix_code;
-  if (!pid || !(copiaECola || d.payment_url)) throw Object.assign(new Error("Resposta da PagueZy sem id/Pix"), { status: 502 });
+  const { pid, copiaECola, url } = lerCobranca(d);
+  if (!pid || !(copiaECola || url)) {
+    console.error("[pagamento] resposta da PagueZy sem id/Pix:", JSON.stringify(d).slice(0, 1500));
+    throw Object.assign(new Error("Resposta da PagueZy sem id/Pix"), { status: 502 });
+  }
   console.log("[pagamento] criado", id, pid, `${b.plataforma} | ${nick}${cupom ? ` | cupom ${cupom}` : ""}`);
 
   return res.status(200).json({
     id: juntarId(id, pid),
     copiaECola,
-    pagamentoUrl: d.payment_url ? new URL(d.payment_url, "https://paguezy.com").href : undefined,
+    pagamentoUrl: url ? new URL(url, "https://paguezy.com").href : undefined,
     valor,
   });
 }
