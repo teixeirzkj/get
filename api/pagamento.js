@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET, POST");
     return res.status(405).json({ erro: "Método não permitido" });
   } catch (e) {
-    console.error("[pagamento]", e.status, e.code, e.message);
+    console.error("[pagamento] erro do gateway:", e.status, e.code, e.message); // detalhes: /admin → Editar loja → Diagnóstico
     if (e.code === "nao_configurado") return res.status(503).json({ erro: "Pagamento indisponível no momento. Chame o suporte no Discord.", code: e.code });
     // erros de validação do gateway (4xx) podem ser mostrados ao cliente
     if (e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 403) return res.status(400).json({ erro: e.message });

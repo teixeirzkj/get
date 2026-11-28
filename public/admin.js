@@ -242,6 +242,23 @@
     finally { btn.disabled = false; btn.textContent = "Salvar cupons"; }
   });
 
+  /* diagnóstico do gateway */
+  $("#dTestar").addEventListener("click", async () => {
+    const out = $("#dSaida"), btn = $("#dTestar");
+    out.hidden = false; out.textContent = "Testando…"; btn.disabled = true;
+    try {
+      const r = await fetch("/api/diagnostico", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha: $("#senha").value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+      lembrarSenha();
+      const linha = (t) => (t.ok ? "OK " + JSON.stringify(t.resposta) : `FALHOU (HTTP ${t.http}): ${t.mensagem}`);
+      out.textContent = `Chaves: ${JSON.stringify(j.chaves)}
+Conta PagueZy: ${linha(j.conta)}
+Criar Pix de teste: ${linha(j.criacao)}`;
+    } catch (ex) { out.textContent = ex.message; }
+    finally { btn.disabled = false; }
+  });
+
   $("#copiar").addEventListener("click", async () => {
     const v = $("#link").value;
     try { await navigator.clipboard.writeText(v); } catch (_) { $("#link").select(); document.execCommand("copy"); }
