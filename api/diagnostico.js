@@ -1,6 +1,6 @@
 // POST /api/diagnostico → (admin) mostra a situação da conta na PagueZy e a resposta dela
-// a uma criação de Pix de teste de R$ 2,00 (mínimo da PagueZy; fica pendente e expira). body: { senha }
-const { paguezy, lerCobranca, objetoPagamento, senhaAdminOk } = require("./_lib");
+// a uma criação de Pix de teste (1 centavo, para não gerar cobrança de verdade). body: { senha }
+const { paguezy, senhaAdminOk } = require("./_lib");
 
 const tentar = async (fn) => {
   try { return { ok: true, resposta: await fn() }; }
@@ -17,16 +17,13 @@ module.exports = async (req, res) => {
       PAGUEZY_API_KEY: process.env.PAGUEZY_API_KEY ? process.env.PAGUEZY_API_KEY.slice(0, 8) + "…" : "FALTANDO",
       PAGUEZY_API_SECRET: process.env.PAGUEZY_API_SECRET ? "configurado" : "FALTANDO",
     };
-    // sem dados pessoais (CPF/CNPJ, e-mail, telefone): só nome, status e o formato da resposta
     const conta = await tentar(async () => {
       const c = await paguezy("GET", "/company");
-      const o = objetoPagamento(c);
-      return { nome: o.name || null, status: o.status || null, formato: Object.keys(c) };
+      return { nome: c.name, status: c.status };
     });
     const criacao = await tentar(async () => {
-      const d = await paguezy("POST", "/payments", { amount: 200, payment_method: "pix", external_reference: "diagnostico" });
-      const lido = lerCobranca(d);
-      return { lido: { id: lido.pid || null, copiaECola: lido.copiaECola ? lido.copiaECola.slice(0, 20) + "…" : null, url: lido.url || null }, bruto: d };
+      const d = await paguezy("POST", "/payments", { amount: 1, payment_method: "pix", external_reference: "diagnostico" });
+      return { id: d.id || d.transaction_id || null, status: d.status || null, temPix: !!(d.pix_copy_paste || d.payment_url) };
     });
     return res.status(200).json({ chaves, conta, criacao });
   } catch (e) {
