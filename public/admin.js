@@ -254,7 +254,8 @@
       const linha = (t) => (t.ok ? "OK " + JSON.stringify(t.resposta) : `FALHOU (HTTP ${t.http}): ${t.mensagem}`);
       out.textContent = `Chaves: ${JSON.stringify(j.chaves)}
 Conta PagueZy: ${linha(j.conta)}
-Criar Pix de teste: ${linha(j.criacao)}`;
+Criar Pix de teste: ${linha(j.criacao)}
+Pix com dados de cliente: ${j.compra ? linha(j.compra) : "-"}`;
     } catch (ex) { out.textContent = ex.message; }
     finally { btn.disabled = false; }
   });

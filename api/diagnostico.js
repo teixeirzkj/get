@@ -23,12 +23,20 @@ module.exports = async (req, res) => {
       const o = objetoPagamento(c);
       return { nome: o.name || null, status: o.status || null, formato: Object.keys(c) };
     });
-    const criacao = await tentar(async () => {
-      const d = await paguezy("POST", "/payments", { amount: 200, payment_method: "pix", external_reference: "diagnostico" });
+    const resumo = (d) => {
       const lido = lerCobranca(d);
       return { lido: { id: lido.pid || null, copiaECola: lido.copiaECola ? lido.copiaECola.slice(0, 20) + "…" : null, url: lido.url || null }, bruto: d };
-    });
-    return res.status(200).json({ chaves, conta, criacao });
+    };
+    // 1) Pix mínimo, sem cliente
+    const criacao = await tentar(async () =>
+      resumo(await paguezy("POST", "/payments", { amount: 200, payment_method: "pix", external_reference: "diagnostico" })));
+    // 2) igual a uma compra do site (cliente de teste fictício, CPF de teste válido)
+    const compra = await tentar(async () =>
+      resumo(await paguezy("POST", "/payments", {
+        amount: 200, payment_method: "pix", external_reference: "diagnostico-compra",
+        customer: { name: "Teste Diagnostico", email: "teste.diagnostico@example.com", document: "52998224725", phone: "11999999999" },
+      })));
+    return res.status(200).json({ chaves, conta, criacao, compra });
   } catch (e) {
     console.error("[diagnostico]", e.message);
     return res.status(500).json({ erro: e.message });
