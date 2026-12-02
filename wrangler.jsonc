@@ -1,0 +1,36 @@
+{
+  // Deploy na Cloudflare (Workers), conta riquelmetat:
+  //   export XDG_CONFIG_HOME='C:\Users\Riquelme\.wrangler-riquelmetat'
+  //   export CLOUDFLARE_ACCOUNT_ID=e42470d7bddc280efe351e7375c45eca
+  //   npx wrangler@4 deploy
+  // public/ vai como static assets; /api/* e /admin passam por cloudflare/worker.mjs.
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "get",
+  "account_id": "e42470d7bddc280efe351e7375c45eca",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Empacota public/config.js, cupons.json e arquivos/* antes de todo deploy/dev
+  "build": { "command": "node cloudflare/build-files.mjs" },
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    // cleanUrls da Vercel: /admin → admin.html e /admin.html → redireciona para /admin
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    // /admin passa pelo Worker só para receber o header X-Robots-Tag do vercel.json
+    "run_worker_first": ["/api/*", "/admin"]
+  },
+  // O Worker não tem sistema de arquivos nem eval: as funções de api/ usam estes substitutos
+  "alias": {
+    "fs": "./cloudflare/fs-shim.mjs",
+    "node:fs": "./cloudflare/fs-shim.mjs",
+    "vm": "./cloudflare/vm-shim.mjs",
+    "node:vm": "./cloudflare/vm-shim.mjs"
+  },
+  "observability": { "enabled": true }
+  // Sem "vars": CASHINPAY_API_KEY, ADMIN_SENHA (e, se usar, GITHUB_TOKEN, PEDIDO_SECRET, DOWNLOADS)
+  // ficam como secrets: npx wrangler@4 secret put NOME
+}
